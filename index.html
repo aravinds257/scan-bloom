@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LittleBloom — Pregnancy Scan Gender Guess &amp; Due Date Predictor</title>
+  <meta name="description" content="Upload your pregnancy ultrasound scan to explore Nub, Ramzi, and Skull gender theories, measure angles directly on your scan, and predict your estimated delivery date.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <div>
+          <span class="brand-name">LittleBloom</span>
+          <span class="brand-tag">Scan Explorer &amp; Due Date Predictor</span>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="privacy-pill">
+          <span aria-hidden="true">🔒</span> 100% Private — Processed locally in your browser
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="eyebrow">Ultrasound Insights &amp; Obstetric Timeline</p>
+      <h1 id="hero-title">Guess your baby’s gender from your scan &amp; predict your delivery date</h1>
+      <p class="hero-subtitle">
+        Upload an ultrasound image to measure the nub angle or mark scan landmarks, then enter your pregnancy details for an accurate due date, current gestational age, and delivery window.
+      </p>
+    </section>
+
+    <div class="workspace-grid">
+      <!-- Left Column: Scan Upload & Interactive Analyzer -->
+      <section class="card scan-card" aria-labelledby="scan-heading">
+        <div class="card-header">
+          <div>
+            <span class="step-badge">Step 1</span>
+            <h2 id="scan-heading">Pregnancy Scan Explorer</h2>
+          </div>
+          <div class="sample-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="load-sample-nub">Try Sample 12w Scan</button>
+          </div>
+        </div>
+
+        <div class="upload-zone" id="upload-zone">
+          <input
+            type="file"
+            id="scan-file"
+            name="scanFile"
+            accept="image/*"
+            class="visually-hidden"
+            aria-describedby="scan-upload-hint"
+          >
+          <label for="scan-file" class="upload-label" id="upload-label">
+            <span class="upload-icon" aria-hidden="true">📷</span>
+            <span class="upload-title">Drop your ultrasound scan here, or click to browse</span>
+            <span id="scan-upload-hint" class="hint">Supports PNG, JPG, WebP. Images never leave your device.</span>
+          </label>
+        </div>
+
+        <div class="scan-stage" id="scan-stage" hidden>
+          <div class="scan-toolbar" role="toolbar" aria-label="Scan measurement tools">
+            <div class="tool-group">
+              <button type="button" class="btn btn-secondary btn-sm" id="mode-nub-btn" aria-pressed="true">
+                📐 Measure Nub Angle
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="mode-pan-btn" aria-pressed="false">
+                🔍 Zoom / Inspect
+              </button>
+            </div>
+            <div class="tool-group">
+              <button type="button" class="btn btn-ghost btn-sm" id="flip-scan-btn" aria-pressed="false" title="Mirror image horizontally">
+                ⇄ Flip
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="clear-points-btn">
+                ↺ Reset Points
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="change-scan-btn">
+                Change Image
+              </button>
+            </div>
+          </div>
+
+          <div class="canvas-wrapper" id="canvas-wrapper">
+            <canvas id="scan-canvas" width="640" height="440" aria-label="Interactive ultrasound scan canvas"></canvas>
+            <div class="angle-readout" id="angle-readout" aria-live="polite">
+              Click 4 points on the scan: <strong>1–2</strong> along the lower spine, then <strong>3–4</strong> along the genital nub.
+            </div>
+          </div>
+
+          <div class="zoom-controls">
+            <label for="scan-zoom">Zoom</label>
+            <input type="range" id="scan-zoom" min="1" max="2.5" step="0.1" value="1">
+            <span id="zoom-value" class="zoom-value">1.0×</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Form for Details & Scan Observations -->
+      <section class="card form-card" aria-labelledby="details-heading">
+        <div class="card-header">
+          <div>
+            <span class="step-badge">Step 2</span>
+            <h2 id="details-heading">Pregnancy &amp; Scan Details</h2>
+          </div>
+        </div>
+
+        <form id="prediction-form" novalidate aria-labelledby="details-heading">
+          <!-- Due Date Calculation Method -->
+          <fieldset class="form-fieldset">
+            <legend>How should we calculate your delivery date?</legend>
+            <div class="radio-cards">
+              <label class="radio-card" for="method-lmp">
+                <input type="radio" id="method-lmp" name="calcMethod" value="lmp" checked>
+                <span>
+                  <strong>Last Period (LMP)</strong>
+                  <small>First day of last menstrual period</small>
+                </span>
+              </label>
+              <label class="radio-card" for="method-scan">
+                <input type="radio" id="method-scan" name="calcMethod" value="scan">
+                <span>
+                  <strong>Ultrasound Date</strong>
+                  <small>Scan date + gestational age</small>
+                </span>
+              </label>
+              <label class="radio-card" for="method-conception">
+                <input type="radio" id="method-conception" name="calcMethod" value="conception">
+                <span>
+                  <strong>Conception / IVF</strong>
+                  <small>Ovulation or embryo transfer</small>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          <!-- LMP Inputs -->
+          <div id="panel-lmp" class="method-panel">
+            <div class="field-row">
+              <div class="field">
+                <label for="lmp-date">First day of last period <span aria-hidden="true">*</span></label>
+                <span id="lmp-date-hint" class="hint">Standard Naegele’s rule adds 280 days (40 weeks).</span>
+                <input
+                  type="date"
+                  id="lmp-date"
+                  name="lmpDate"
+                  required
+                  aria-describedby="lmp-date-hint"
+                  data-error="lmp-date-error"
+                >
+                <div id="lmp-date-error" class="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Please select a valid last menstrual period date.
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="cycle-length">Average cycle length (days)</label>
+                <span id="cycle-hint" class="hint">Typical range is 21–35 days (default 28).</span>
+                <input
+                  type="number"
+                  id="cycle-length"
+                  name="cycleLength"
+                  min="20"
+                  max="45"
+                  value="28"
+                  inputmode="numeric"
+                  aria-describedby="cycle-hint"
+                  data-error="cycle-error"
+                >
+                <div id="cycle-error" class="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Enter a cycle length between 20 and 45 days.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Scan Date Inputs -->
+          <div id="panel-scan" class="method-panel" hidden>
+            <div class="field-row">
+              <div class="field">
+                <label for="ultrasound-date">Date of ultrasound scan <span aria-hidden="true">*</span></label>
+                <span id="ultrasound-date-hint" class="hint">Date shown on your scan printout.</span>
+                <input
+                  type="date"
+                  id="ultrasound-date"
+                  name="ultrasoundDate"
+                  aria-describedby="ultrasound-date-hint"
+                  data-error="ultrasound-date-error"
+                >
+                <div id="ultrasound-date-error" class="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Please select the date your ultrasound was taken.
+                </div>
+              </div>
+
+              <div class="field-split">
+                <div class="field">
+                  <label for="scan-weeks">Gestational weeks <span aria-hidden="true">*</span></label>
+                  <input
+                    type="number"
+                    id="scan-weeks"
+                    name="scanWeeks"
+                    min="4"
+                    max="40"
+                    value="12"
+                    inputmode="numeric"
+                    data-error="scan-weeks-error"
+                  >
+                  <div id="scan-weeks-error" class="error-msg">
+                    <span role="img" aria-label="Error">❌</span> 4–40 weeks.
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="scan-days">Days</label>
+                  <input
+                    type="number"
+                    id="scan-days"
+                    name="scanDays"
+                    min="0"
+                    max="6"
+                    value="0"
+                    inputmode="numeric"
+                    data-error="scan-days-error"
+                  >
+                  <div id="scan-days-error" class="error-msg">
+                    <span role="img" aria-label="Error">❌</span> 0–6 days.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Conception / IVF Inputs -->
+          <div id="panel-conception" class="method-panel" hidden>
+            <div class="field-row">
+              <div class="field">
+                <label for="conception-date">Conception or transfer date <span aria-hidden="true">*</span></label>
+                <input
+                  type="date"
+                  id="conception-date"
+                  name="conceptionDate"
+                  data-error="conception-date-error"
+                >
+                <div id="conception-date-error" class="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Please select a valid conception or transfer date.
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="conception-type">Event type</label>
+                <select id="conception-type" name="conceptionType">
+                  <option value="266">Natural Conception / Ovulation (+266 days)</option>
+                  <option value="263">IVF 3-Day Embryo Transfer (+263 days)</option>
+                  <option value="261">IVF 5-Day Blastocyst Transfer (+261 days)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <hr class="divider">
+
+          <!-- Scan Visual Clues for Gender Guess -->
+          <fieldset class="form-fieldset">
+            <legend>Scan clues for gender estimation</legend>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="scan-stage-select">Gestational age at scan</label>
+                <select id="scan-stage-select" name="scanAge">
+                  <option value="early">6–10 weeks (Ramzi Theory window)</option>
+                  <option value="nub" selected>11–14 weeks (Nub &amp; Skull Theory window)</option>
+                  <option value="mid">15+ weeks (Anatomy / late scan)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="nub-angle-input">Measured or estimated nub angle (°)</label>
+                <span id="nub-angle-hint" class="hint">Auto-filled when you measure on the scan, or enter manually.</span>
+                <input
+                  type="number"
+                  id="nub-angle-input"
+                  name="nubAngle"
+                  min="-20"
+                  max="90"
+                  step="1"
+                  placeholder="e.g. 15"
+                  aria-describedby="nub-angle-hint"
+                  data-error="nub-angle-error"
+                >
+                <div id="nub-angle-error" class="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Enter an angle between -20° and 90°.
+                </div>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="nub-direction">Nub orientation (11–14w)</label>
+                <select id="nub-direction" name="nubDirection">
+                  <option value="unsure">Not sure / Not visible</option>
+                  <option value="up">Angled upward (&gt; 30° from spine)</option>
+                  <option value="parallel">Flat or downward (&lt; 10° from spine)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="skull-shape">Skull / forehead profile</label>
+                <select id="skull-shape" name="skullShape">
+                  <option value="unsure">Not sure / Not visible</option>
+                  <option value="sloped">Sloped forehead, squarer jaw</option>
+                  <option value="rounded">Rounded forehead, softer jaw</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-row" id="ramzi-row">
+              <div class="field">
+                <label for="ramzi-side">Placenta / chorionic villi side (6–10w)</label>
+                <select id="ramzi-side" name="ramziSide">
+                  <option value="unsure">Not sure / Not applicable</option>
+                  <option value="right">Right side of uterus</option>
+                  <option value="left">Left side of uterus</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="scan-probe">Ultrasound probe type</label>
+                <select id="scan-probe" name="scanProbe">
+                  <option value="abdominal">Transabdominal (belly — mirrored image)</option>
+                  <option value="vaginal">Transvaginal (true anatomical orientation)</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-lg" id="predict-btn">
+              Predict Gender &amp; Delivery Date
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <!-- Results Section -->
+    <section class="results-section" id="results-section" aria-labelledby="results-heading" hidden tabindex="-1">
+      <div class="results-header">
+        <div>
+          <span class="step-badge">Your Results</span>
+          <h2 id="results-heading">Prediction Summary</h2>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="copy-summary-btn">
+          📋 Copy Summary
+        </button>
+      </div>
+
+      <div class="results-grid">
+        <!-- Gender Prediction Card -->
+        <article class="card result-card gender-card" id="gender-result-card" aria-live="polite">
+          <div class="result-label">Scan-Based Gender Guess</div>
+          <div class="gender-badge" id="gender-badge">
+            <span class="gender-emoji" id="gender-emoji" aria-hidden="true">✨</span>
+            <span class="gender-text" id="gender-text">—</span>
+          </div>
+          <p class="gender-confidence" id="gender-confidence"></p>
+          <div class="meter-track" aria-hidden="true">
+            <div class="meter-fill" id="gender-meter-fill"></div>
+          </div>
+          <ul class="clue-list" id="gender-clues"></ul>
+        </article>
+
+        <!-- Delivery Date Card -->
+        <article class="card result-card edd-card" aria-live="polite">
+          <div class="result-label">Estimated Delivery Date (EDD)</div>
+          <div class="edd-date" id="edd-display">—</div>
+          <p class="edd-window" id="edd-window"></p>
+
+          <div class="stats-row">
+            <div class="stat-box">
+              <span class="stat-label">Current Progress</span>
+              <strong class="stat-value" id="current-ga">—</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Trimester</span>
+              <strong class="stat-value" id="current-trimester">—</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Days Remaining</span>
+              <strong class="stat-value" id="days-remaining">—</strong>
+            </div>
+          </div>
+
+          <div class="progress-block">
+            <div class="progress-labels">
+              <label for="pregnancy-progress">40-Week Journey</label>
+              <span id="progress-pct">0%</span>
+            </div>
+            <progress id="pregnancy-progress" max="280" value="0">0%</progress>
+          </div>
+
+          <div class="milestones">
+            <h3>Key Pregnancy Milestones</h3>
+            <ul class="milestone-list" id="milestone-list"></ul>
+          </div>
+        </article>
+      </div>
+
+      <aside class="disclaimer-box" role="note">
+        <strong>Medical Note:</strong> Ultrasound theories like the <em>Nub Theory</em> (11–14 weeks), <em>Ramzi Theory</em> (6–10 weeks), and <em>Skull Theory</em> are popular, fun ways to guess before your anatomy scan, with informal accuracy ranging from ~50% to ~85% depending on scan clarity and angle. For medical confirmation of baby’s sex and an official due date, please consult your OB-GYN or midwife (typically via NIPT or your 18–22 week anatomy scan).
+      </aside>
+    </section>
+  </main>
+
+  <footer class="site-footer container">
+    <p>LittleBloom • Built for expectant parents. All scan images stay strictly on your device.</p>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
