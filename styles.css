@@ -567,6 +567,57 @@ select {
   margin-block: 1.25rem;
 }
 
+.visual-guide {
+  margin-block-end: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-page);
+  padding: 0.65rem 0.85rem;
+}
+
+.visual-guide summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--brand-color);
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+@media (min-width: 560px) {
+  .guide-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.guide-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.82rem;
+}
+
+.guide-item svg {
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
+.guide-item strong {
+  display: block;
+  margin-bottom: 0.1rem;
+}
+
+.guide-item span {
+  color: var(--text-secondary);
+  line-height: 1.3;
+  display: block;
+}
+
 .form-actions {
   margin-block-start: 1.25rem;
 }

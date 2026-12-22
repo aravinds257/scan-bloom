@@ -71,11 +71,14 @@
         <div class="scan-stage" id="scan-stage" hidden>
           <div class="scan-toolbar" role="toolbar" aria-label="Scan measurement tools">
             <div class="tool-group">
-              <button type="button" class="btn btn-secondary btn-sm" id="mode-nub-btn" aria-pressed="true">
-                📐 Measure Nub Angle
+              <button type="button" class="btn btn-secondary btn-sm" id="mode-auto-btn" aria-pressed="true">
+                ✨ Auto-Analyze
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="mode-nub-btn" aria-pressed="false">
+                📐 Refine Manually
               </button>
               <button type="button" class="btn btn-secondary btn-sm" id="mode-pan-btn" aria-pressed="false">
-                🔍 Zoom / Inspect
+                🔍 Zoom / Pan
               </button>
             </div>
             <div class="tool-group">
@@ -83,7 +86,7 @@
                 ⇄ Flip
               </button>
               <button type="button" class="btn btn-ghost btn-sm" id="clear-points-btn">
-                ↺ Reset Points
+                ↺ Reset
               </button>
               <button type="button" class="btn btn-ghost btn-sm" id="change-scan-btn">
                 Change Image
@@ -94,7 +97,7 @@
           <div class="canvas-wrapper" id="canvas-wrapper">
             <canvas id="scan-canvas" width="640" height="440" aria-label="Interactive ultrasound scan canvas"></canvas>
             <div class="angle-readout" id="angle-readout" aria-live="polite">
-              Click 4 points on the scan: <strong>1–2</strong> along the lower spine, then <strong>3–4</strong> along the genital nub.
+              Upload a scan to automatically detect landmarks—no manual pointers required.
             </div>
           </div>
 
@@ -271,6 +274,34 @@
           <!-- Scan Visual Clues for Gender Guess -->
           <fieldset class="form-fieldset">
             <legend>Scan clues for gender estimation</legend>
+
+            <details class="visual-guide">
+              <summary>Not sure what to look for? View quick visual guide</summary>
+              <div class="guide-grid">
+                <div class="guide-item">
+                  <svg viewBox="0 0 120 64" width="120" height="64" aria-hidden="true">
+                    <rect width="120" height="64" rx="8" fill="#161b22"/>
+                    <path d="M18 44 Q52 46 84 42" stroke="#6ee7b7" stroke-width="3" fill="none" stroke-dasharray="4 3"/>
+                    <path d="M84 42 L106 24" stroke="#60a5fa" stroke-width="4" stroke-linecap="round"/>
+                  </svg>
+                  <div>
+                    <strong>Boy Nub (&gt; 30°)</strong>
+                    <span>Points upward away from the lower spine line.</span>
+                  </div>
+                </div>
+                <div class="guide-item">
+                  <svg viewBox="0 0 120 64" width="120" height="64" aria-hidden="true">
+                    <rect width="120" height="64" rx="8" fill="#161b22"/>
+                    <path d="M18 40 Q52 42 84 38" stroke="#6ee7b7" stroke-width="3" fill="none" stroke-dasharray="4 3"/>
+                    <path d="M84 38 L108 39" stroke="#f472b6" stroke-width="4" stroke-linecap="round"/>
+                  </svg>
+                  <div>
+                    <strong>Girl Nub (&lt; 12°)</strong>
+                    <span>Runs flat or parallel to the lower spine.</span>
+                  </div>
+                </div>
+              </div>
+            </details>
 
             <div class="field-row">
               <div class="field">

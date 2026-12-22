@@ -4,6 +4,7 @@ import {
   calculateNubAngle,
   estimateGender,
 } from './predictor.js';
+import { analyzeScanImageData } from './scanAnalyzer.js';
 
 // Minimal Temporal.PlainDate polyfill check for Node if not natively enabled
 if (typeof Temporal === 'undefined') {
@@ -98,5 +99,28 @@ const ramziAbdominal = estimateGender({
   scanProbe: 'abdominal',
 });
 assert.equal(ramziAbdominal.outcome, 'boy');
+
+// 7. Auto-analyzer synthetic tests (early 6-10w bright left vs 11-14w axis)
+{
+  const w = 160;
+  const h = 110;
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 20; y < 90; y++) {
+    for (let x = 25; x < 70; x++) {
+      const idx = (y * w + x) * 4;
+      data[idx] = 220;
+      data[idx + 1] = 220;
+      data[idx + 2] = 220;
+      data[idx + 3] = 255;
+    }
+  }
+  const earlyRes = analyzeScanImageData({ width: w, height: h, data }, { scanAge: 'early', scanProbe: 'abdominal' });
+  assert.equal(earlyRes.ok, true);
+  assert.equal(earlyRes.ramziSide, 'left');
+
+  const nubRes = analyzeScanImageData({ width: w, height: h, data }, { scanAge: 'nub' });
+  assert.equal(nubRes.ok, true);
+  assert.equal(typeof nubRes.estimatedAngle, 'number');
+}
 
 console.log('All predictor.js unit tests passed!');

@@ -3,6 +3,7 @@ import {
   calculateNubAngle,
   estimateGender,
 } from './predictor.js';
+import { analyzeScanImageData } from './scanAnalyzer.js';
 
 async function ensureTemporal() {
   if (typeof Temporal === 'undefined') {
@@ -305,6 +306,7 @@ function initApp() {
   const angleReadout = document.getElementById('angle-readout');
   const zoomSlider = document.getElementById('scan-zoom');
   const zoomValue = document.getElementById('zoom-value');
+  const modeAutoBtn = document.getElementById('mode-auto-btn');
   const modeNubBtn = document.getElementById('mode-nub-btn');
   const modePanBtn = document.getElementById('mode-pan-btn');
   const flipBtn = document.getElementById('flip-scan-btn');
@@ -313,15 +315,19 @@ function initApp() {
   const loadSampleBtn = document.getElementById('load-sample-nub');
   const nubAngleInput = document.getElementById('nub-angle-input');
   const nubDirectionSelect = document.getElementById('nub-direction');
+  const scanStageSelect = document.getElementById('scan-stage-select');
+  const scanProbeSelect = document.getElementById('scan-probe');
+  const ramziSideSelect = document.getElementById('ramzi-side');
 
   const scanState = {
     image: null,
-    mode: 'nub', // 'nub' | 'pan'
+    mode: 'auto', // 'auto' | 'nub' | 'pan'
     zoom: 1,
     offsetX: 0,
     offsetY: 0,
     flipped: false,
     points: [], // up to 4 points in image-normalized canvas coords
+    autoResult: null,
     isDragging: false,
     dragStart: { x: 0, y: 0 },
   };
@@ -378,7 +384,69 @@ function initApp() {
     ctx.drawImage(img, drawX, drawY, drawW, drawH);
     ctx.restore();
 
-    // Draw measurement lines & points in screen space
+    // Draw auto-detected overlay when in auto mode (and no manual points placed)
+    if (scanState.mode === 'auto' && scanState.autoResult?.ok && scanState.points.length === 0) {
+      const res = scanState.autoResult;
+      if (res.mode === 'early') {
+        ctx.save();
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, 24);
+        ctx.lineTo(canvas.width / 2, canvas.height - 24);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(17, 21, 27, 0.8)';
+        ctx.fillRect(16, 16, 130, 28);
+        ctx.fillRect(canvas.width - 146, 16, 130, 28);
+        ctx.fillStyle = '#fde68a';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText(`Screen Left: ${res.leftPct}%`, 24, 34);
+        ctx.fillText(`Screen Right: ${res.rightPct}%`, canvas.width - 138, 34);
+        ctx.restore();
+      } else if (res.fetalAxis && res.caudalRegion) {
+        const ax = res.fetalAxis;
+        const cr = res.caudalRegion;
+        const centerScreen = worldToScreen(
+          drawX + ax.cx * drawW,
+          drawY + ax.cy * drawH
+        );
+        const rad = (ax.angleDeg * Math.PI) / 180;
+        const halfLen = (ax.spanNorm * Math.max(drawW, drawH) * scanState.zoom) * 0.45;
+        const dx = Math.cos(rad) * halfLen * (scanState.flipped ? -1 : 1);
+        const dy = Math.sin(rad) * halfLen;
+
+        ctx.save();
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.moveTo(centerScreen.x - dx, centerScreen.y - dy);
+        ctx.lineTo(centerScreen.x + dx, centerScreen.y + dy);
+        ctx.strokeStyle = 'rgba(110, 231, 183, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        const caudalScreen = worldToScreen(
+          drawX + cr.x * drawW,
+          drawY + cr.y * drawH
+        );
+        const radiusPx = Math.max(22, cr.radiusNorm * Math.max(drawW, drawH) * scanState.zoom);
+        ctx.beginPath();
+        ctx.arc(caudalScreen.x, caudalScreen.y, radiusPx, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(17, 21, 27, 0.82)';
+        ctx.fillRect(caudalScreen.x - 48, caudalScreen.y - radiusPx - 24, 96, 20);
+        ctx.fillStyle = '#fde68a';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText('Auto Nub Zone', caudalScreen.x - 40, caudalScreen.y - radiusPx - 10);
+        ctx.restore();
+      }
+    }
+
+    // Draw manual measurement lines & points in screen space
     const pts = scanState.points.map((p) => worldToScreen(p.x, p.y));
 
     if (pts.length >= 2) {
@@ -453,6 +521,66 @@ function initApp() {
     }
   }
 
+  function runAutoAnalysis() {
+    if (!scanState.image) return;
+    const offscreen = document.createElement('canvas');
+    offscreen.width = 320;
+    offscreen.height = 220;
+    const octx = offscreen.getContext('2d');
+    const img = scanState.image;
+    const scale = Math.min(offscreen.width / img.width, offscreen.height / img.height);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
+    const dx = (offscreen.width - dw) / 2;
+    const dy = (offscreen.height - dh) / 2;
+
+    octx.fillStyle = '#0d1014';
+    octx.fillRect(0, 0, offscreen.width, offscreen.height);
+    if (scanState.flipped) {
+      octx.translate(offscreen.width, 0);
+      octx.scale(-1, 1);
+    }
+    octx.drawImage(img, dx, dy, dw, dh);
+
+    const imageData = octx.getImageData(0, 0, offscreen.width, offscreen.height);
+    const res = analyzeScanImageData(imageData, {
+      scanAge: scanStageSelect.value,
+      scanProbe: scanProbeSelect.value,
+    });
+    scanState.autoResult = res;
+
+    if (res.ok) {
+      if (res.mode === 'early') {
+        ramziSideSelect.value = res.ramziSide;
+        nubAngleInput.value = '';
+        nubDirectionSelect.value = 'unsure';
+      } else {
+        nubAngleInput.value = String(res.estimatedAngle);
+        nubDirectionSelect.value = res.nubDirection;
+      }
+    }
+    angleReadout.textContent = res.summary;
+    drawScan();
+  }
+
+  function setScanMode(mode) {
+    scanState.mode = mode;
+    modeAutoBtn.setAttribute('aria-pressed', String(mode === 'auto'));
+    modeNubBtn.setAttribute('aria-pressed', String(mode === 'nub'));
+    modePanBtn.setAttribute('aria-pressed', String(mode === 'pan'));
+    canvas.classList.toggle('is-panning', mode === 'pan');
+    if (mode === 'auto') {
+      scanState.points = [];
+      runAutoAnalysis();
+    } else if (mode === 'nub') {
+      updateAngleReadout();
+      drawScan();
+    } else {
+      angleReadout.textContent = 'Drag on the scan to pan while zoomed in.';
+      drawScan();
+    }
+  }
+
   function loadImageFromSrc(src) {
     const img = new Image();
     img.onload = () => {
@@ -467,8 +595,7 @@ function initApp() {
       flipBtn.setAttribute('aria-pressed', 'false');
       uploadZone.hidden = true;
       scanStage.hidden = false;
-      updateAngleReadout();
-      drawScan();
+      setScanMode('auto');
     };
     img.src = src;
   }
@@ -509,31 +636,37 @@ function initApp() {
     uploadZone.hidden = false;
   });
 
-  modeNubBtn.addEventListener('click', () => {
-    scanState.mode = 'nub';
-    modeNubBtn.setAttribute('aria-pressed', 'true');
-    modePanBtn.setAttribute('aria-pressed', 'false');
-    canvas.classList.remove('is-panning');
+  modeAutoBtn.addEventListener('click', () => setScanMode('auto'));
+  modeNubBtn.addEventListener('click', () => setScanMode('nub'));
+  modePanBtn.addEventListener('click', () => setScanMode('pan'));
+
+  scanStageSelect.addEventListener('change', () => {
+    if (scanState.image && scanState.mode === 'auto') runAutoAnalysis();
   });
 
-  modePanBtn.addEventListener('click', () => {
-    scanState.mode = 'pan';
-    modeNubBtn.setAttribute('aria-pressed', 'false');
-    modePanBtn.setAttribute('aria-pressed', 'true');
-    canvas.classList.add('is-panning');
+  scanProbeSelect.addEventListener('change', () => {
+    if (scanState.image && scanState.mode === 'auto') runAutoAnalysis();
   });
 
   flipBtn.addEventListener('click', () => {
     scanState.flipped = !scanState.flipped;
     flipBtn.setAttribute('aria-pressed', String(scanState.flipped));
-    drawScan();
+    if (scanState.mode === 'auto') {
+      runAutoAnalysis();
+    } else {
+      drawScan();
+    }
   });
 
   clearPointsBtn.addEventListener('click', () => {
     scanState.points = [];
     nubAngleInput.value = '';
-    updateAngleReadout();
-    drawScan();
+    if (scanState.mode === 'auto') {
+      runAutoAnalysis();
+    } else {
+      updateAngleReadout();
+      drawScan();
+    }
   });
 
   zoomSlider.addEventListener('input', () => {
@@ -552,6 +685,8 @@ function initApp() {
       canvas.setPointerCapture(e.pointerId);
       return;
     }
+
+    if (scanState.mode !== 'nub') return;
 
     const worldPt = screenToWorld(coords.x, coords.y);
     if (scanState.points.length >= 4) {
